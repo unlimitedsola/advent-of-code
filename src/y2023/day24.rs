@@ -76,8 +76,8 @@ fn collide_2d(a: &Hailstone, b: &Hailstone, bound: &Vector2<f64>) -> Option<Vect
 fn solve1(stones: &[Hailstone], bound: &Vector2<f64>) -> usize {
     stones
         .iter()
-        .tuple_combinations()
-        .filter(|(a, b)| collide_2d(a, b, bound).is_some())
+        .array_combinations()
+        .filter(|[a, b]| collide_2d(a, b, bound).is_some())
         .count()
 }
 

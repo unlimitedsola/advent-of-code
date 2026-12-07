@@ -20,8 +20,8 @@ fn solve(map: &Map) -> usize {
     map.grid
         .galaxies()
         .into_iter()
-        .tuple_combinations()
-        .map(|(a, b)| map.distance(map.translate(a), map.translate(b)))
+        .array_combinations()
+        .map(|[a, b]| map.distance(map.translate(a), map.translate(b)))
         .sum()
 }
 

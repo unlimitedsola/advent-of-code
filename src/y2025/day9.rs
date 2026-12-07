@@ -27,8 +27,8 @@ fn solve1(input: &str) -> u64 {
     let tiles = parse(input);
     tiles
         .into_iter()
-        .tuple_combinations()
-        .map(|((x1, y1), (x2, y2))| {
+        .array_combinations()
+        .map(|[(x1, y1), (x2, y2)]| {
             let dx = (x1 - x2).abs() + 1;
             let dy = (y1 - y2).abs() + 1;
             dx * dy
@@ -124,9 +124,9 @@ fn solve2(input: &str) -> u64 {
     let lines: Vec<Line> = tiles.iter().copied().circular_tuple_windows().collect_vec();
     tiles
         .into_iter()
-        .tuple_combinations()
-        .filter(|&(p1, p2)| rect_inside(p1, p2, &lines))
-        .map(|((x1, y1), (x2, y2))| {
+        .array_combinations()
+        .filter(|&[p1, p2]| rect_inside(p1, p2, &lines))
+        .map(|[(x1, y1), (x2, y2)]| {
             let dx = (x1 - x2).abs() + 1;
             let dy = (y1 - y2).abs() + 1;
             dx * dy

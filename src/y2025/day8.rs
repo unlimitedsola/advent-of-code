@@ -44,8 +44,8 @@ fn solve1(input: &str, edge_count: usize) -> u64 {
 fn edges(graph: &UnGraphMap<V3, ()>) -> Vec<(i64, (V3, V3))> {
     graph
         .nodes()
-        .tuple_combinations()
-        .map(|(a, b)| (dist((a, b)), (a, b)))
+        .array_combinations()
+        .map(|[a, b]| (dist((a, b)), (a, b)))
         .sorted_by(|(da, _), (db, _)| da.cmp(db))
         .collect()
 }

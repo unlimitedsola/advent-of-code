@@ -29,7 +29,7 @@ fn solve1(input: &str) -> u64 {
             .filter(|(_, c)| **c == freq)
             .map(|(i, _)| i)
             .collect_vec();
-        pos.into_iter().tuple_combinations().for_each(|(a, b)| {
+        pos.into_iter().array_combinations().for_each(|[a, b]| {
             let (a, b) = ((a.0 as isize, a.1 as isize), (b.0 as isize, b.1 as isize));
             let d = tuple_minus(b, a);
             let b2 = tuple_plus(b, d);
@@ -67,7 +67,7 @@ fn solve2(input: &str) -> u64 {
             .filter(|(_, c)| **c == freq)
             .map(|(i, _)| i)
             .collect_vec();
-        pos.into_iter().tuple_combinations().for_each(|(a, b)| {
+        pos.into_iter().array_combinations().for_each(|[a, b]| {
             let (a, b) = ((a.0 as isize, a.1 as isize), (b.0 as isize, b.1 as isize));
             loc_map.insert(a);
             loc_map.insert(b);

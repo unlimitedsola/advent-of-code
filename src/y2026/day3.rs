@@ -61,8 +61,8 @@ fn solve2(input: &str) -> u64 {
         .collect_vec();
     trees
         .iter()
-        .tuple_combinations()
-        .filter(|&(&a, &b)| check_sqaure2(&grid, a, b))
+        .array_combinations()
+        .filter(|&[&a, &b]| check_sqaure2(&grid, a, b))
         .count() as u64
 }
 

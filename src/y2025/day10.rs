@@ -111,7 +111,7 @@ fn solve_line2((_, buttons, joltages): (u32, Vec<u32>, Vec<u32>)) -> u32 {
     let ctx = z3::Optimize::new();
     let presses = (0..buttons.len())
         .map(|_| Int::fresh_const("p"))
-        .inspect(|x| ctx.assert(&x.ge(0)))
+        .inspect(|x| ctx.assert(x.ge(0)))
         .collect::<Vec<_>>();
     for (i, &j) in joltages.iter().enumerate() {
         let sat = &buttons
