@@ -1,3 +1,4 @@
+use glam::{I64Vec2, i64vec2};
 use indoc::indoc;
 use num::integer::Roots;
 use rustworkx_core::{
@@ -9,7 +10,7 @@ use std::{collections::HashMap, hash::RandomState};
 use itertools::Itertools;
 
 use crate::aoc::input;
-use crate::util::{Dir, ParseExt, ParseIterExt, Pos};
+use crate::util::{ParseExt, ParseIterExt};
 
 #[test]
 fn part1() {
@@ -53,13 +54,9 @@ fn part2() {
     dbg!(solve2(&input!(), COORDS, 2026));
 }
 
-const COORDS: &[[i64; 2]; 3] = &[[47, 30], [29, 59], [56, 35]];
+const COORDS: [I64Vec2; 3] = [i64vec2(47, 30), i64vec2(29, 59), i64vec2(56, 35)];
 
-fn solve2(input: &str, coords: &[[i64; 2]; 3], target: u64) -> [i64; 2] {
-    let coords = coords.map(|[x, y]| Pos {
-        r: x as isize,
-        c: y as isize,
-    });
+fn solve2(input: &str, coords: [I64Vec2; 3], target: u64) -> I64Vec2 {
     let edges = parse(input);
     let mut g = UnGraphMap::<_, _, RandomState>::new();
     for e in &edges {
@@ -108,13 +105,13 @@ fn solve2(input: &str, coords: &[[i64; 2]; 3], target: u64) -> [i64; 2] {
                 (d2tl[i], d2other[i])
             });
 
-            for d in Dir::ALL {
-                for ortho in [d.cw().offset(), d.ccw().offset()] {
+            for d in [I64Vec2::X, I64Vec2::Y, I64Vec2::NEG_X, I64Vec2::NEG_Y] {
+                for ortho in [d.perp(), -d.perp()] {
                     let mut map = HashMap::new();
-                    map.insert(topleft, Pos::ZERO);
+                    map.insert(topleft, I64Vec2::ZERO);
 
                     let mut cur = order.iter().copied();
-                    let dim = dim as isize;
+                    let dim = dim as i64;
                     // place based on distance from topleft
                     for di in 0..(dim * 2) {
                         for dj in 0..=di {
@@ -123,7 +120,7 @@ fn solve2(input: &str, coords: &[[i64; 2]; 3], target: u64) -> [i64; 2] {
                             if x >= dim || y >= dim {
                                 continue;
                             }
-                            let pos = d.offset() * x + ortho * y;
+                            let pos = d * x + ortho * y;
                             map.insert(cur.next().unwrap(), pos);
                         }
                     }
@@ -135,8 +132,7 @@ fn solve2(input: &str, coords: &[[i64; 2]; 3], target: u64) -> [i64; 2] {
                         continue;
                     }
                     assert!(offset1 == offset3);
-                    let pos = map[&target] - offset1;
-                    return [pos.r as i64, pos.c as i64];
+                    return map[&target] - offset1;
                 }
             }
         }
@@ -154,7 +150,7 @@ const EXAMPLE: &str = indoc! {"
 8-3
 "};
 
-const EXAMPLE_COORDS: &[[i64; 2]; 3] = &[[11, 20], [10, 22], [12, 20]];
+const EXAMPLE_COORDS: [I64Vec2; 3] = [i64vec2(11, 20), i64vec2(10, 22), i64vec2(12, 20)];
 
 #[test]
 fn test_example() {
@@ -163,5 +159,5 @@ fn test_example() {
 
 #[test]
 fn test_example2() {
-    assert_eq!(solve2(EXAMPLE, EXAMPLE_COORDS, 7), [12, 22]);
+    assert_eq!(solve2(EXAMPLE, EXAMPLE_COORDS, 7), i64vec2(12, 22));
 }

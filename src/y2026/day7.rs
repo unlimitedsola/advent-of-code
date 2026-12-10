@@ -1,5 +1,6 @@
 use std::{collections::HashMap, hash::RandomState};
 
+use glam::{I64Vec2, i64vec2};
 use indoc::indoc;
 use itertools::Itertools;
 use rustworkx_core::{
@@ -23,12 +24,15 @@ fn parse(input: &str) -> Vec<(&str, Inst<'_>)> {
 fn parse_line(line: &str) -> (&str, Inst<'_>) {
     let (p, rest) = line.split_once(" is ").unwrap();
     if let Some(loc) = rest.strip_prefix("at ") {
-        return (p, Inst::At(V2(loc.split(',').ints_n())));
+        return (p, Inst::At(I64Vec2::from_array(loc.split(',').ints_n())));
     } else if let Some(rest) = rest.strip_prefix("between ") {
         let (a, b) = rest.split_once(" and ").unwrap();
         return (p, Inst::Between(a, b));
     } else if let Some((loc, b)) = rest.split_once(" from ") {
-        return (p, Inst::Offset(V2(loc.split(',').ints_n()), b));
+        return (
+            p,
+            Inst::Offset(I64Vec2::from_array(loc.split(',').ints_n()), b),
+        );
     }
 
     todo!()
@@ -36,39 +40,24 @@ fn parse_line(line: &str) -> (&str, Inst<'_>) {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Inst<'a> {
-    At(V2),
-    Offset(V2, &'a str),
+    At(I64Vec2),
+    Offset(I64Vec2, &'a str),
     Between(&'a str, &'a str),
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct V2([i64; 2]);
-
-impl V2 {
-    fn add(&self, o: Self) -> Self {
-        V2([self.0[0] + o.0[0], self.0[1] + o.0[1]])
-    }
-    fn between(a: Self, b: Self) -> Self {
-        V2([(a.0[0] + b.0[0]) / 2, (a.0[1] + b.0[1]) / 2])
-    }
-}
-
-fn solve1(input: &str) -> V2 {
+fn solve1(input: &str) -> I64Vec2 {
     let insts = parse(input);
     let insts = insts.into_iter().collect();
 
     step1(&insts, "SHOVEL").unwrap()
 }
 
-fn step1(insts: &HashMap<&str, Inst>, to_solve: &str) -> Option<V2> {
+fn step1(insts: &HashMap<&str, Inst>, to_solve: &str) -> Option<I64Vec2> {
     let inst = insts.get(to_solve)?;
     Some(match inst {
         &Inst::At(v2) => v2,
-        &Inst::Offset(v2, p) => {
-            let p = step1(insts, p)?;
-            p.add(v2)
-        }
-        Inst::Between(a, b) => V2::between(step1(insts, a)?, step1(insts, b)?),
+        &Inst::Offset(v, p) => step1(insts, p)? + v,
+        Inst::Between(a, b) => (step1(insts, a)? + step1(insts, b)?) / 2,
     })
 }
 
@@ -77,7 +66,7 @@ fn part2() {
     dbg!(solve2(&input!()));
 }
 
-fn solve2<'a>(input: &'a str) -> V2 {
+fn solve2<'a>(input: &'a str) -> I64Vec2 {
     let insts = parse(input);
     let mut g = UnGraphMap::<_, _, RandomState>::new();
     for &(s, i) in insts.iter() {
@@ -116,13 +105,13 @@ fn solve2<'a>(input: &'a str) -> V2 {
         let (nx, ny) = point(n);
         match inst {
             Inst::At(p) => {
-                solver.assert(nx.eq(Real::from_rational(p.0[0], 1)));
-                solver.assert(ny.eq(Real::from_rational(p.0[1], 1)));
+                solver.assert(nx.eq(Real::from_rational(p.x, 1)));
+                solver.assert(ny.eq(Real::from_rational(p.y, 1)));
             }
             Inst::Offset(d, s) => {
                 let (sx, sy) = point(s);
-                solver.assert(nx.eq(&sx + Real::from_rational(d.0[0], 1)));
-                solver.assert(ny.eq(&sy + Real::from_rational(d.0[1], 1)));
+                solver.assert(nx.eq(&sx + Real::from_rational(d.x, 1)));
+                solver.assert(ny.eq(&sy + Real::from_rational(d.y, 1)));
             }
             Inst::Between(p, q) => {
                 let (px, py) = point(p);
@@ -141,7 +130,7 @@ fn solve2<'a>(input: &'a str) -> V2 {
     let y = model.eval(xy, true).and_then(|v| v.as_rational()).unwrap();
     assert_eq!((x.1, y.1), (1, 1));
 
-    V2([x.0, y.0])
+    i64vec2(x.0, y.0)
 }
 
 const EXAMPLE: &str = indoc! {"
@@ -157,5 +146,5 @@ D is between E and B
 
 #[test]
 fn test_example() {
-    assert_eq!(solve1(EXAMPLE), V2([10185, 13797]));
+    assert_eq!(solve1(EXAMPLE), i64vec2(10185, 13797));
 }
