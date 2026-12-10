@@ -4,7 +4,7 @@ use grid::Grid;
 use indoc::indoc;
 
 use crate::aoc::input;
-use crate::util::{Dir, GridExt, ParseExt, Pos, format_byte_grid};
+use crate::util::{Dir, GridExt, ParseExt, Pos, format_grid};
 
 #[test]
 fn part1() {
@@ -25,10 +25,10 @@ fn tile_from_dir(dirs: [bool; 4]) -> Option<u8> {
 }
 
 fn solve1(input: &str) -> usize {
-    let grid = input.byte_grid();
+    let grid = input.grid();
     let mut map = Map::new(grid, false);
     assert!(map.propagate());
-    println!("{}\n", format_byte_grid(&map.grid));
+    println!("{}\n", format_grid(&map.grid));
     grid_cost(&map.grid)
 }
 #[derive(Clone)]
@@ -293,10 +293,10 @@ fn part2() {
 }
 
 fn solve2(input: &str) -> usize {
-    let grid = input.byte_grid();
+    let grid = input.grid();
     let mut map = Map::new(grid, true);
     let solved = map.search().expect("no valid single-loop solution found");
-    println!("{}\n", format_byte_grid(&solved));
+    println!("{}\n", format_grid(&solved));
     grid_cost(&solved)
 }
 

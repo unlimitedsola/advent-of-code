@@ -28,14 +28,12 @@ fn collect_n<T, const N: usize>(mut iter: impl Iterator<Item = T>) -> [T; N] {
     arr
 }
 
-fn parse_lines<T>(input: &str, mut push_row: impl FnMut(&str, &mut Vec<T>)) -> Grid<T> {
+fn parse_lines<T>(input: &str, mut f: impl FnMut(u8) -> T) -> Grid<T> {
     let mut data = Vec::new();
     let mut cols: Option<usize> = None;
 
     for (row_idx, line) in input.lines().enumerate() {
-        let before = data.len();
-        push_row(line, &mut data);
-        let width = data.len() - before;
+        let width = line.len();
         match cols {
             None => cols = Some(width),
             Some(expected) => assert_eq!(
@@ -43,6 +41,7 @@ fn parse_lines<T>(input: &str, mut push_row: impl FnMut(&str, &mut Vec<T>)) -> G
                 "ragged grid at row {row_idx}: expected {expected} columns, got {width}"
             ),
         }
+        data.extend(line.bytes().map(&mut f));
     }
 
     Grid::from_vec(data, cols.unwrap_or(0))
@@ -104,27 +103,17 @@ pub trait ParseExt {
     ///
     /// Panics if rows do not all have the same byte length.
     #[must_use]
-    fn byte_grid(&self) -> Grid<u8>;
+    fn grid(&self) -> Grid<u8>;
 
-    /// Parses a newline-delimited character grid into a [`Grid<char>`].
+    /// Parses a newline-delimited byte grid, mapping each `u8` with `f`.
     ///
     /// Returns an empty `0x0` grid on empty input.
     ///
     /// # Panics
     ///
-    /// Panics if rows do not all have the same character count.
+    /// Panics if rows do not all have the same byte length.
     #[must_use]
-    fn char_grid(&self) -> Grid<char>;
-
-    /// Parses a newline-delimited character grid, mapping each `char` with `f`.
-    ///
-    /// Returns an empty `0x0` grid on empty input.
-    ///
-    /// # Panics
-    ///
-    /// Panics if rows do not all have the same character count.
-    #[must_use]
-    fn grid_with<T>(&self, f: impl FnMut(char) -> T) -> Grid<T>;
+    fn grid_with<T>(&self, f: impl FnMut(u8) -> T) -> Grid<T>;
 }
 
 impl ParseExt for str {
@@ -156,16 +145,12 @@ impl ParseExt for str {
         parse_int(self)
     }
 
-    fn byte_grid(&self) -> Grid<u8> {
-        parse_lines(self, |line, data| data.extend(line.bytes()))
+    fn grid(&self) -> Grid<u8> {
+        self.grid_with(|b| b)
     }
 
-    fn char_grid(&self) -> Grid<char> {
-        self.grid_with(|c| c)
-    }
-
-    fn grid_with<T>(&self, mut f: impl FnMut(char) -> T) -> Grid<T> {
-        parse_lines(self, |line, data| data.extend(line.chars().map(&mut f)))
+    fn grid_with<T>(&self, f: impl FnMut(u8) -> T) -> Grid<T> {
+        parse_lines(self, f)
     }
 }
 
@@ -215,26 +200,19 @@ pub trait ParseIterExt<'a>: Iterator<Item = &'a str> + Sized {
         T: PrimInt + Unsigned + FromStr,
         T::Err: Debug;
 
-    /// Parses each string item as a [`Grid<u8>`] via [`ParseExt::byte_grid`].
+    /// Parses each string item as a [`Grid<u8>`] via [`ParseExt::grid`].
     ///
     /// # Panics
     ///
     /// Panics when iterating if any grid has ragged rows.
-    fn byte_grids(self) -> impl Iterator<Item = Grid<u8>>;
-
-    /// Parses each string item as a [`Grid<char>`] via [`ParseExt::char_grid`].
-    ///
-    /// # Panics
-    ///
-    /// Panics when iterating if any grid has ragged rows.
-    fn char_grids(self) -> impl Iterator<Item = Grid<char>>;
+    fn grids(self) -> impl Iterator<Item = Grid<u8>>;
 
     /// Parses each string item as a [`Grid<T>`] using `f` via [`ParseExt::grid_with`].
     ///
     /// # Panics
     ///
     /// Panics when iterating if any grid has ragged rows.
-    fn grids_with<T>(self, f: impl FnMut(char) -> T) -> impl Iterator<Item = Grid<T>>;
+    fn grids_with<T>(self, f: impl FnMut(u8) -> T) -> impl Iterator<Item = Grid<T>>;
 }
 
 impl<'a, I: Iterator<Item = &'a str>> ParseIterExt<'a> for I {
@@ -270,15 +248,11 @@ impl<'a, I: Iterator<Item = &'a str>> ParseIterExt<'a> for I {
         collect_n(self.uints())
     }
 
-    fn byte_grids(self) -> impl Iterator<Item = Grid<u8>> {
-        self.map(ParseExt::byte_grid)
+    fn grids(self) -> impl Iterator<Item = Grid<u8>> {
+        self.map(ParseExt::grid)
     }
 
-    fn char_grids(self) -> impl Iterator<Item = Grid<char>> {
-        self.map(ParseExt::char_grid)
-    }
-
-    fn grids_with<T>(self, mut f: impl FnMut(char) -> T) -> impl Iterator<Item = Grid<T>> {
+    fn grids_with<T>(self, mut f: impl FnMut(u8) -> T) -> impl Iterator<Item = Grid<T>> {
         self.map(move |s| s.grid_with(&mut f))
     }
 }
@@ -416,68 +390,49 @@ mod tests {
     #[test]
     fn grid_parsing_methods() {
         let raw = "abcd\nefgh\nijkl\n";
-        let cg = raw.char_grid();
-        assert_eq!(cg.size(), (3, 4));
-        assert_eq!(cg[(1, 3)], 'h');
+        let g = raw.grid();
+        assert_eq!(g.size(), (3, 4));
+        assert_eq!(g[(1, 3)], b'h');
 
-        let bg = raw.byte_grid();
-        assert_eq!(bg.size(), (3, 4));
-        assert_eq!(bg[(1, 3)], b'h');
-
-        let mapped = "123\n456".grid_with(|c| c.to_digit(10).expect("digit"));
+        let mapped = "123\n456".grid_with(|b| b - b'0');
         assert_eq!(mapped.size(), (2, 3));
         assert_eq!(mapped[(1, 2)], 6);
     }
 
     #[test]
     fn empty_grid_parsing() {
-        let cg = "".char_grid();
-        assert!(cg.is_empty());
-        assert_eq!(cg.size(), (0, 0));
+        let g = "".grid();
+        assert!(g.is_empty());
+        assert_eq!(g.size(), (0, 0));
 
-        let bg = "".byte_grid();
-        assert!(bg.is_empty());
-        assert_eq!(bg.size(), (0, 0));
-
-        let mapped = "".grid_with(|c| c.to_ascii_uppercase());
+        let mapped = "".grid_with(|b| b.to_ascii_uppercase());
         assert!(mapped.is_empty());
         assert_eq!(mapped.size(), (0, 0));
     }
 
     #[test]
     #[should_panic(expected = "ragged grid")]
-    fn ragged_char_grid_panics() {
-        let _ = "abc\nde".char_grid();
-    }
-
-    #[test]
-    #[should_panic(expected = "ragged grid")]
-    fn ragged_byte_grid_panics() {
-        let _ = "abc\ndefg".byte_grid();
+    fn ragged_grid_panics() {
+        let _ = "abc\ndefg".grid();
     }
 
     #[test]
     #[should_panic(expected = "ragged grid")]
     fn ragged_grid_with_panics() {
-        let _ = "12\n345".grid_with(|c| c);
+        let _ = "12\n345".grid_with(|b| b);
     }
 
     #[test]
     fn iter_ext_grid_methods() {
         let input = "ab\ncd\n\nef\ngh\n";
-        let bgrids = input.blocks().byte_grids().collect_vec();
-        assert_eq!(bgrids.len(), 2);
-        assert_eq!(bgrids[0][(1, 1)], b'd');
-        assert_eq!(bgrids[1][(0, 1)], b'f');
-
-        let cgrids = input.blocks().char_grids().collect_vec();
-        assert_eq!(cgrids.len(), 2);
-        assert_eq!(cgrids[0][(1, 0)], 'c');
-        assert_eq!(cgrids[1][(1, 1)], 'h');
+        let grids = input.blocks().grids().collect_vec();
+        assert_eq!(grids.len(), 2);
+        assert_eq!(grids[0][(1, 1)], b'd');
+        assert_eq!(grids[1][(0, 1)], b'f');
 
         let mgrids = "12\n34\n\n56\n78"
             .blocks()
-            .grids_with(|c| c.to_digit(10).expect("digit"))
+            .grids_with(|b| b - b'0')
             .collect_vec();
         assert_eq!(mgrids.len(), 2);
         assert_eq!(mgrids[0][(1, 1)], 4);

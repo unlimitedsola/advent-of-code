@@ -4,7 +4,9 @@ use grid::Grid;
 
 use crate::util::coord::{Dir, Pos};
 
-fn format_grid_with<T>(grid: &Grid<T>, mut to_char: impl FnMut(&T) -> char) -> String {
+/// Formats a [`Grid<u8>`] as `\n`-separated rows, mapping each byte with [`char::from`].
+#[must_use]
+pub fn format_grid(grid: &Grid<u8>) -> String {
     if grid.is_empty() {
         return String::new();
     }
@@ -14,23 +16,11 @@ fn format_grid_with<T>(grid: &Grid<T>, mut to_char: impl FnMut(&T) -> char) -> S
         if r > 0 {
             out.push('\n');
         }
-        for cell in grid.iter_row(r) {
-            out.push(to_char(cell));
+        for &b in grid.iter_row(r) {
+            out.push(char::from(b));
         }
     }
     out
-}
-
-/// Formats a [`Grid<char>`] as `\n`-separated rows.
-#[must_use]
-pub fn format_char_grid(grid: &Grid<char>) -> String {
-    format_grid_with(grid, |&c| c)
-}
-
-/// Formats a [`Grid<u8>`] as `\n`-separated rows, mapping each byte with [`char::from`].
-#[must_use]
-pub fn format_byte_grid(grid: &Grid<u8>) -> String {
-    format_grid_with(grid, |&b| char::from(b))
 }
 
 /// Signed [`Pos`] and [`Dir`] ergonomics for [`grid::Grid`].
@@ -173,42 +163,31 @@ mod tests {
     use super::*;
 
     #[test]
-    fn format_rectangular_grids() {
-        let cg = grid![
-            ['a', 'b', 'c', 'd']
-            ['e', 'f', 'g', 'h']
-            ['i', 'j', 'k', 'l']
-        ];
-        assert_eq!(format_char_grid(&cg), "abcd\nefgh\nijkl");
-
-        let bg = grid![
+    fn format_rectangular_grid() {
+        let g = grid![
             [b'a', b'b', b'c', b'd']
             [b'e', b'f', b'g', b'h']
             [b'i', b'j', b'k', b'l']
         ];
-        assert_eq!(format_byte_grid(&bg), "abcd\nefgh\nijkl");
+        assert_eq!(format_grid(&g), "abcd\nefgh\nijkl");
     }
 
     #[test]
-    fn format_byte_grid_handles_non_ascii_bytes() {
+    fn format_grid_handles_non_ascii_bytes() {
         let g = Grid::from_vec(vec![b'A', 0xFF, b'B', b'C'], 2);
-        assert_eq!(format_byte_grid(&g), "A\u{ff}\nBC");
+        assert_eq!(format_grid(&g), "A\u{ff}\nBC");
     }
 
     #[test]
     fn empty_grid_handling() {
-        let cg: Grid<char> = Grid::new(0, 0);
-        assert!(cg.is_empty());
-        assert_eq!(cg.size(), (0, 0));
-        assert_eq!(format_char_grid(&cg), "");
+        let g: Grid<u8> = Grid::new(0, 0);
+        assert!(g.is_empty());
+        assert_eq!(g.size(), (0, 0));
+        assert_eq!(format_grid(&g), "");
 
-        let bg: Grid<u8> = Grid::new(0, 0);
-        assert!(bg.is_empty());
-        assert_eq!(format_byte_grid(&bg), "");
-
-        assert_eq!(cg.at(Pos::ZERO), None);
-        assert!(!cg.in_bounds(Pos::ZERO));
-        assert_eq!(cg.positions().count(), 0);
+        assert_eq!(g.at(Pos::ZERO), None);
+        assert!(!g.in_bounds(Pos::ZERO));
+        assert_eq!(g.positions().count(), 0);
     }
 
     #[test]

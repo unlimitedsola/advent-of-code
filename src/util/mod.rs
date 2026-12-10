@@ -6,6 +6,6 @@ pub mod parse;
 pub mod search;
 
 pub use coord::{DIRS8, Dir, Pos};
-pub use grid::{GridExt, format_byte_grid, format_char_grid};
+pub use grid::{GridExt, format_grid};
 pub use parse::{ParseExt, ParseIterExt};
 pub use search::{bfs_distances, flood_fill};

@@ -11,11 +11,11 @@ fn part1() {
 }
 
 fn solve1(input: &str) -> u64 {
-    let grid = input.char_grid();
+    let grid = input.grid();
     let mut count = 0;
-    for p in grid.find_all(&'#') {
+    for p in grid.find_all(&b'#') {
         for c2 in (p.c + 1)..(grid.cols() as isize) {
-            if grid.at(Pos { r: p.r, c: c2 }) == Some(&'#') && check_square1(&grid, p, c2) {
+            if grid.at(Pos { r: p.r, c: c2 }) == Some(&b'#') && check_square1(&grid, p, c2) {
                 count += 1;
             }
         }
@@ -23,10 +23,10 @@ fn solve1(input: &str) -> u64 {
     count
 }
 
-fn check_square1(grid: &Grid<char>, p: Pos, c2: isize) -> bool {
+fn check_square1(grid: &Grid<u8>, p: Pos, c2: isize) -> bool {
     let d = c2 - p.c;
-    grid.at(Pos { r: p.r + d, c: p.c }) == Some(&'#')
-        && grid.at(Pos { r: p.r + d, c: c2 }) == Some(&'#')
+    grid.at(Pos { r: p.r + d, c: p.c }) == Some(&b'#')
+        && grid.at(Pos { r: p.r + d, c: c2 }) == Some(&b'#')
 }
 
 #[test]
@@ -35,8 +35,8 @@ fn part2() {
 }
 
 fn solve2(input: &str) -> u64 {
-    let grid = input.char_grid();
-    let trees = grid.find_all(&'#').collect_vec();
+    let grid = input.grid();
+    let trees = grid.find_all(&b'#').collect_vec();
     trees
         .into_iter()
         .array_combinations()
@@ -44,13 +44,13 @@ fn solve2(input: &str) -> u64 {
         .count() as u64
 }
 
-fn check_square2(grid: &Grid<char>, a: Pos, b: Pos) -> bool {
+fn check_square2(grid: &Grid<u8>, a: Pos, b: Pos) -> bool {
     if a.c >= b.c {
         return false;
     }
     let d = b - a;
     let step = Pos { r: d.c, c: -d.r };
-    grid.at(a + step) == Some(&'#') && grid.at(b + step) == Some(&'#')
+    grid.at(a + step) == Some(&b'#') && grid.at(b + step) == Some(&b'#')
 }
 
 #[test]

@@ -12,7 +12,7 @@ fn part1() {
 }
 
 fn solve1(input: &str) -> usize {
-    let grids = input.blocks().byte_grids().collect_vec();
+    let grids = input.blocks().grids().collect_vec();
     grids.iter().map(solve_p1_grid).product()
 }
 
@@ -43,7 +43,7 @@ fn part2() {
 }
 
 fn solve2(input: &str) -> usize {
-    let grids = input.blocks().byte_grids().collect_vec();
+    let grids = input.blocks().grids().collect_vec();
     grids.iter().map(solve_p2_grid).product()
 }
 
