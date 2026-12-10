@@ -1,4 +1,5 @@
 pub mod aoc;
+pub mod util;
 
 mod y2020;
 mod y2023;
