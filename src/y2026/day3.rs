@@ -3,38 +3,19 @@ use indoc::indoc;
 use itertools::Itertools;
 
 use crate::aoc::input;
+use crate::util::{GridExt, ParseExt, Pos};
 
 #[test]
 fn part1() {
     dbg!(solve1(&input!()));
 }
 
-fn parse_grid(input: &str) -> Grid<char> {
-    input
-        .trim()
-        .lines()
-        .map(|l| l.trim().chars().collect_vec())
-        .collect_vec()
-        .into()
-}
-
-fn parse(input: &str) -> Grid<char> {
-    parse_grid(input)
-}
-
 fn solve1(input: &str) -> u64 {
-    let grid = parse(input);
+    let grid = input.char_grid();
     let mut count = 0;
-    for ((x, y), &c) in grid.indexed_iter() {
-        if c != '#' {
-            continue;
-        }
-        for zy in (y + 1)..grid.size().1 {
-            let &c = grid.get(x, zy).unwrap();
-            if c != '#' {
-                continue;
-            }
-            if check_sqaure1(&grid, x, y, zy) {
+    for p in grid.find_all(&'#') {
+        for c2 in (p.c + 1)..(grid.cols() as isize) {
+            if grid.at(Pos { r: p.r, c: c2 }) == Some(&'#') && check_square1(&grid, p, c2) {
                 count += 1;
             }
         }
@@ -42,9 +23,10 @@ fn solve1(input: &str) -> u64 {
     count
 }
 
-fn check_sqaure1(grid: &Grid<char>, x: usize, y1: usize, y2: usize) -> bool {
-    let d = y2 - y1;
-    grid.get(x + d, y1).is_some_and(|&c| c == '#') && grid.get(x + d, y2).is_some_and(|&c| c == '#')
+fn check_square1(grid: &Grid<char>, p: Pos, c2: isize) -> bool {
+    let d = c2 - p.c;
+    grid.at(Pos { r: p.r + d, c: p.c }) == Some(&'#')
+        && grid.at(Pos { r: p.r + d, c: c2 }) == Some(&'#')
 }
 
 #[test]
@@ -53,31 +35,22 @@ fn part2() {
 }
 
 fn solve2(input: &str) -> u64 {
-    let grid = parse(input);
-    let trees = grid
-        .indexed_iter()
-        .filter(|&(_, &c)| c == '#')
-        .map(|(loc, _)| loc)
-        .collect_vec();
+    let grid = input.char_grid();
+    let trees = grid.find_all(&'#').collect_vec();
     trees
-        .iter()
+        .into_iter()
         .array_combinations()
-        .filter(|&[&a, &b]| check_sqaure2(&grid, a, b))
+        .filter(|&[a, b]| check_square2(&grid, a, b))
         .count() as u64
 }
 
-fn check_sqaure2(grid: &Grid<char>, (x1, y1): (usize, usize), (x2, y2): (usize, usize)) -> bool {
-    if y1 >= y2 {
+fn check_square2(grid: &Grid<char>, a: Pos, b: Pos) -> bool {
+    if a.c >= b.c {
         return false;
     }
-    let d = ((x2 - x1), (y2 - y1));
-    if y1 < d.0 || y2 < d.0 {
-        return false;
-    }
-    let p1 = (x1 + d.1, y1 - d.0);
-    let p2 = (x2 + d.1, y2 - d.0);
-    grid.get(p1.0, p1.1).is_some_and(|&c| c == '#')
-        && grid.get(p2.0, p2.1).is_some_and(|&c| c == '#')
+    let d = b - a;
+    let step = Pos { r: d.c, c: -d.r };
+    grid.at(a + step) == Some(&'#') && grid.at(b + step) == Some(&'#')
 }
 
 #[test]

@@ -4,6 +4,7 @@ use std::collections::HashSet;
 use itertools::Itertools;
 
 use crate::aoc::input;
+use crate::util::{ParseExt, flood_fill};
 
 #[test]
 fn part1() {
@@ -42,10 +43,10 @@ impl Button {
             _ => {}
         };
         if let Some(n) = s.strip_prefix('*') {
-            return Button::Mul(n.parse().unwrap());
+            return Button::Mul(n.uint());
         }
         if let Some(n) = s.strip_prefix('/') {
-            return Button::Div(n.parse().unwrap());
+            return Button::Div(n.uint());
         }
         if let Some((a, b)) = s.split_once("->") {
             return Button::Replace(a.to_owned(), b.to_owned());
@@ -100,20 +101,14 @@ fn part2() {
 
 fn solve2(input: &str) -> u64 {
     let buttons = parse(input);
-    let mut visited = HashSet::new();
-    let mut cur = HashSet::new();
-    cur.insert(0);
-    while let Some(n) = cur.iter().next().cloned() {
-        cur.remove(&n);
-        visited.insert(n);
-        for b in &buttons {
-            let n = b.step(n);
-            if n <= 9999 && !visited.contains(&n) {
-                cur.insert(n);
-            }
-        }
-    }
-    visited.into_iter().sum()
+    flood_fill(0, |&n| {
+        buttons
+            .iter()
+            .map(move |b| b.step(n))
+            .filter(|&next| next <= 9999)
+    })
+    .into_iter()
+    .sum()
 }
 
 const EXAMPLE: &str = indoc! {"

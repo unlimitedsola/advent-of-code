@@ -2,97 +2,41 @@ use std::{collections::HashMap, iter};
 
 use grid::Grid;
 use indoc::indoc;
-use itertools::Itertools;
 
 use crate::aoc::input;
+use crate::util::{Dir, GridExt, ParseExt, Pos, format_byte_grid};
 
 #[test]
 fn part1() {
     dbg!(solve1(&input!()));
 }
 
-fn parse(input: &str) -> Grid<u8> {
-    input
-        .lines()
-        .map(|l| l.bytes().collect_vec())
-        .collect_vec()
-        .into()
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-enum Direction {
-    Up,
-    Down,
-    Left,
-    Right,
-}
-
-impl Direction {
-    const ALL: &[Direction; 4] = &[
-        Direction::Up,
-        Direction::Down,
-        Direction::Left,
-        Direction::Right,
-    ];
-    fn offset(&self) -> V2 {
-        match self {
-            Direction::Up => V2([-1, 0]),
-            Direction::Down => V2([1, 0]),
-            Direction::Left => V2([0, -1]),
-            Direction::Right => V2([0, 1]),
-        }
-    }
-}
 fn tile_from_dir(dirs: [bool; 4]) -> Option<u8> {
     match dirs {
-        // Up, Down, Left, Right
-        [true, false, true, false] => Some(b'J'),
-        [true, true, false, false] => Some(b'|'),
-        [true, false, false, true] => Some(b'L'),
-        [false, true, true, false] => Some(b'7'),
-        [false, false, true, true] => Some(b'-'),
-        [false, true, false, true] => Some(b'F'),
+        // Dir::ALL = [Up, Right, Down, Left]
+        [true, false, false, true] => Some(b'J'),
+        [true, false, true, false] => Some(b'|'),
+        [true, true, false, false] => Some(b'L'),
+        [false, false, true, true] => Some(b'7'),
+        [false, true, false, true] => Some(b'-'),
+        [false, true, true, false] => Some(b'F'),
         _ => None,
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-struct V2([isize; 2]);
-
-impl V2 {
-    fn add(&self, o: &Self) -> Self {
-        V2([self.0[0] + o.0[0], self.0[1] + o.0[1]])
-    }
-    fn row(&self) -> isize {
-        self.0[0]
-    }
-    fn col(&self) -> isize {
-        self.0[1]
-    }
-    fn is_adj(&self, o: &Self) -> bool {
-        Direction::ALL.iter().any(|d| self.add(&d.offset()) == *o)
-    }
-}
-
-impl From<(usize, usize)> for V2 {
-    fn from(value: (usize, usize)) -> Self {
-        V2([value.0 as isize, value.1 as isize])
-    }
-}
-
 fn solve1(input: &str) -> usize {
-    let grid = parse(input);
+    let grid = input.byte_grid();
     let mut map = Map::new(grid, false);
     assert!(map.propagate());
-    print_grid(&map.grid);
+    println!("{}\n", format_byte_grid(&map.grid));
     grid_cost(&map.grid)
 }
 #[derive(Clone)]
 struct Map {
     grid: Grid<u8>,
-    edges: HashMap<(V2, V2), bool>,
-    ends: HashMap<V2, V2>,
-    lens: HashMap<V2, usize>,
+    edges: HashMap<(Pos, Pos), bool>,
+    ends: HashMap<Pos, Pos>,
+    lens: HashMap<Pos, usize>,
     total: usize,
     part2: bool,
 }
@@ -113,21 +57,21 @@ impl Map {
     }
 
     fn init(&mut self) -> bool {
-        for (i, _) in self.grid.indexed_iter() {
-            self.ends.insert(i.into(), i.into());
-            self.lens.insert(i.into(), 1);
+        for p in self.grid.positions() {
+            self.ends.insert(p, p);
+            self.lens.insert(p, 1);
         }
         let (rows, cols) = self.grid.size();
         for r in 0..rows {
             for c in 0..cols {
-                let a = V2::from((r, c));
-                let tile = self.grid[(r, c)];
+                let a = Pos::from_usize(r, c);
+                let tile = *self.grid.at(a).unwrap();
                 if tile == b'.' {
                     continue;
                 }
-                for &d in Direction::ALL {
-                    let b = a.add(&d.offset());
-                    if self.grid.get(b.row(), b.col()).is_none() {
+                for d in Dir::ALL {
+                    let b = a + d;
+                    if !self.grid.in_bounds(b) {
                         continue;
                     }
                     let ok = if accepts(tile, d) {
@@ -144,14 +88,14 @@ impl Map {
         true
     }
 
-    fn degree(&self, a: V2) -> usize {
-        Direction::ALL
+    fn degree(&self, a: Pos) -> usize {
+        Dir::ALL
             .iter()
-            .filter(|d| self.edges.get(&(a, a.add(&d.offset()))) == Some(&true))
+            .filter(|&&d| self.edges.get(&(a, a + d)) == Some(&true))
             .count()
     }
 
-    fn connect(&mut self, a: V2, b: V2) -> bool {
+    fn connect(&mut self, a: Pos, b: Pos) -> bool {
         if let Some(&v) = self.edges.get(&(a, b)) {
             return v;
         }
@@ -177,13 +121,13 @@ impl Map {
         self.edges.insert((a, b), true);
         self.edges.insert((b, a), true);
 
-        if self.part2 && len > 2 && len < self.total && aa.is_adj(&bb) {
+        if self.part2 && len > 2 && len < self.total && aa.is_adj4(bb) {
             return self.block(aa, bb);
         }
         true
     }
 
-    fn block(&mut self, a: V2, b: V2) -> bool {
+    fn block(&mut self, a: Pos, b: Pos) -> bool {
         if let Some(&v) = self.edges.get(&(a, b)) {
             return !v;
         }
@@ -199,15 +143,16 @@ impl Map {
 
         for r in 0..rows {
             for c in 0..cols {
-                if self.grid[(r, c)] != b'.' {
+                let a = Pos::from_usize(r, c);
+                if self.grid.at(a) != Some(&b'.') {
                     continue;
                 }
-                let a = V2::from((r, c));
-                let edges = Direction::ALL.map(|d| {
-                    let b = a.add(&d.offset());
-                    match self.grid.get(b.row(), b.col()) {
-                        Some(_) => self.edges.get(&(a, b)).copied(),
-                        None => Some(false),
+                let edges = Dir::ALL.map(|d| {
+                    let b = a + d;
+                    if self.grid.in_bounds(b) {
+                        self.edges.get(&(a, b)).copied()
+                    } else {
+                        Some(false)
                     }
                 });
 
@@ -227,12 +172,12 @@ impl Map {
                 };
 
                 if let Some(dirs) = resolved_dirs {
-                    self.grid[(r, c)] = tile_from_dir(dirs)?;
+                    *self.grid.at_mut(a).unwrap() = tile_from_dir(dirs)?;
                     updated = true;
 
-                    for (&d, is_on) in iter::zip(Direction::ALL, dirs) {
-                        let b = a.add(&d.offset());
-                        if self.grid.get(b.row(), b.col()).is_none() {
+                    for (d, is_on) in iter::zip(Dir::ALL, dirs) {
+                        let b = a + d;
+                        if !self.grid.in_bounds(b) {
                             continue;
                         }
                         let ok = if is_on {
@@ -260,19 +205,19 @@ impl Map {
         }
     }
 
-    fn candidate(&self) -> Option<(V2, V2)> {
+    fn candidate(&self) -> Option<(Pos, Pos)> {
         let (rows, cols) = self.grid.size();
 
         for r in 0..rows {
             for c in 0..cols {
-                if self.grid[(r, c)] != b'.' {
+                let a = Pos::from_usize(r, c);
+                if self.grid.at(a) != Some(&b'.') {
                     continue;
                 }
-                let a = V2::from((r, c));
 
-                for &d in Direction::ALL {
-                    let b = a.add(&d.offset());
-                    if self.grid.get(b.row(), b.col()).is_none() {
+                for d in Dir::ALL {
+                    let b = a + d;
+                    if !self.grid.in_bounds(b) {
                         continue;
                     }
                     if !self.edges.contains_key(&(a, b)) {
@@ -329,27 +274,17 @@ fn cost(c: u8, x: usize, y: usize) -> usize {
     cc * pf
 }
 
-fn accepts(c: u8, dir: Direction) -> bool {
+fn accepts(c: u8, dir: Dir) -> bool {
     matches!(
         (c, dir),
-        (b'|', Direction::Up | Direction::Down)
-            | (b'-', Direction::Left | Direction::Right)
-            | (b'L', Direction::Up | Direction::Right)
-            | (b'J', Direction::Up | Direction::Left)
-            | (b'7', Direction::Left | Direction::Down)
-            | (b'F', Direction::Down | Direction::Right)
+        (b'|', Dir::Up | Dir::Down)
+            | (b'-', Dir::Left | Dir::Right)
+            | (b'L', Dir::Up | Dir::Right)
+            | (b'J', Dir::Up | Dir::Left)
+            | (b'7', Dir::Left | Dir::Down)
+            | (b'F', Dir::Down | Dir::Right)
             | (b'.', _)
     )
-}
-
-fn print_grid(grid: &Grid<u8>) {
-    for r in grid.iter_rows() {
-        for c in r {
-            print!("{}", *c as char);
-        }
-        println!();
-    }
-    println!();
 }
 
 #[test]
@@ -358,10 +293,10 @@ fn part2() {
 }
 
 fn solve2(input: &str) -> usize {
-    let grid = parse(input);
+    let grid = input.byte_grid();
     let mut map = Map::new(grid, true);
     let solved = map.search().expect("no valid single-loop solution found");
-    print_grid(&solved);
+    println!("{}\n", format_byte_grid(&solved));
     grid_cost(&solved)
 }
 

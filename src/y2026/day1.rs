@@ -1,8 +1,10 @@
 use std::cmp::Reverse;
 
 use indoc::indoc;
+use itertools::Itertools;
 
 use crate::aoc::input;
+use crate::util::ParseIterExt;
 
 #[test]
 fn part1() {
@@ -10,7 +12,7 @@ fn part1() {
 }
 
 fn parse(input: &str) -> Vec<u64> {
-    input.lines().map(|l| l.parse::<u64>().unwrap()).collect()
+    input.lines().uints().collect_vec()
 }
 
 fn solve1(input: &str) -> u64 {

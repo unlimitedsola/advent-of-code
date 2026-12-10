@@ -3,6 +3,7 @@ use itertools::Itertools;
 use num::integer::Roots;
 
 use crate::aoc::input;
+use crate::util::ParseExt;
 
 #[test]
 fn part1() {
@@ -17,15 +18,13 @@ fn parse(input: &str) -> (&str, usize, usize) {
         .unwrap()
         .strip_prefix("Password start: ")
         .unwrap()
-        .parse()
-        .unwrap();
+        .uint();
     let len = lines
         .next()
         .unwrap()
         .strip_prefix("Password length: ")
         .unwrap()
-        .parse()
-        .unwrap();
+        .uint();
     (seed, start, len)
 }
 

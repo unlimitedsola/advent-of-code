@@ -9,6 +9,7 @@ use rustworkx_core::{
 use z3::{SatResult, Solver, ast::Real};
 
 use crate::aoc::input;
+use crate::util::ParseIterExt;
 
 #[test]
 fn part1() {
@@ -22,15 +23,12 @@ fn parse(input: &str) -> Vec<(&str, Inst<'_>)> {
 fn parse_line(line: &str) -> (&str, Inst<'_>) {
     let (p, rest) = line.split_once(" is ").unwrap();
     if let Some(loc) = rest.strip_prefix("at ") {
-        let (x, y) = loc.split_once(',').unwrap();
-        return (p, Inst::At(V2([x.parse().unwrap(), y.parse().unwrap()])));
+        return (p, Inst::At(V2(loc.split(',').ints_n())));
     } else if let Some(rest) = rest.strip_prefix("between ") {
         let (a, b) = rest.split_once(" and ").unwrap();
         return (p, Inst::Between(a, b));
     } else if let Some((loc, b)) = rest.split_once(" from ") {
-        let (x, y) = loc.split_once(',').unwrap();
-        let loc = [x.parse().unwrap(), y.parse().unwrap()];
-        return (p, Inst::Offset(V2(loc), b));
+        return (p, Inst::Offset(V2(loc.split(',').ints_n()), b));
     }
 
     todo!()

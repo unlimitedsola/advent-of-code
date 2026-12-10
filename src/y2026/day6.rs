@@ -9,6 +9,7 @@ use std::{collections::HashMap, hash::RandomState};
 use itertools::Itertools;
 
 use crate::aoc::input;
+use crate::util::{Dir, ParseExt, ParseIterExt, Pos};
 
 #[test]
 fn part1() {
@@ -20,9 +21,7 @@ fn parse(input: &str) -> Vec<(u64, Vec<u64>)> {
         .lines()
         .map(|l| {
             let (a, b) = l.split_once('-').unwrap();
-            let a = a.parse().unwrap();
-            let b = b.split(',').map(|n| n.parse().unwrap()).collect_vec();
-            (a, b)
+            (a.uint(), b.split(',').uints().collect_vec())
         })
         .collect_vec()
 }
@@ -55,9 +54,12 @@ fn part2() {
 }
 
 const COORDS: &[[i64; 2]; 3] = &[[47, 30], [29, 59], [56, 35]];
-const DIRS: &[[i64; 2]; 4] = &[[1, 0], [0, 1], [-1, 0], [0, -1]];
 
 fn solve2(input: &str, coords: &[[i64; 2]; 3], target: u64) -> [i64; 2] {
+    let coords = coords.map(|[x, y]| Pos {
+        r: x as isize,
+        c: y as isize,
+    });
     let edges = parse(input);
     let mut g = UnGraphMap::<_, _, RandomState>::new();
     for e in &edges {
@@ -106,13 +108,13 @@ fn solve2(input: &str, coords: &[[i64; 2]; 3], target: u64) -> [i64; 2] {
                 (d2tl[i], d2other[i])
             });
 
-            for &[dx, dy] in DIRS {
-                for [rx, ry] in [[dy, -dx], [-dy, dx]] {
+            for d in Dir::ALL {
+                for ortho in [d.cw().offset(), d.ccw().offset()] {
                     let mut map = HashMap::new();
-                    map.insert(topleft, [0, 0]);
+                    map.insert(topleft, Pos::ZERO);
 
                     let mut cur = order.iter().copied();
-                    let dim = dim as i64;
+                    let dim = dim as isize;
                     // place based on distance from topleft
                     for di in 0..(dim * 2) {
                         for dj in 0..=di {
@@ -121,29 +123,25 @@ fn solve2(input: &str, coords: &[[i64; 2]; 3], target: u64) -> [i64; 2] {
                             if x >= dim || y >= dim {
                                 continue;
                             }
-                            let pos = [dx * x + rx * y, dy * x + ry * y];
+                            let pos = d.offset() * x + ortho * y;
                             map.insert(cur.next().unwrap(), pos);
                         }
                     }
                     assert!(cur.next().is_none());
-                    let offset1 = offset(map[&1], coords[0]);
-                    let offset2 = offset(map[&2], coords[1]);
-                    let offset3 = offset(map[&3], coords[2]);
+                    let offset1 = map[&1] - coords[0];
+                    let offset2 = map[&2] - coords[1];
+                    let offset3 = map[&3] - coords[2];
                     if offset1 != offset2 {
                         continue;
                     }
                     assert!(offset1 == offset3);
-                    let pos = offset(map[&target], offset1);
-                    return pos;
+                    let pos = map[&target] - offset1;
+                    return [pos.r as i64, pos.c as i64];
                 }
             }
         }
     }
     unreachable!()
-}
-
-fn offset([ax, ay]: [i64; 2], [bx, by]: [i64; 2]) -> [i64; 2] {
-    [ax - bx, ay - by]
 }
 
 const EXAMPLE: &str = indoc! {"
